@@ -1,12 +1,14 @@
 import json
 from datetime import date, datetime
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status, UploadFile, File, Form
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models import Incident
-from app.auth_util import get_current_user
+from app.auth_util import get_current_user, get_optional_user
+from app.audit import record_audit, get_client_ip
 from app.services.excel_import_service import import_excel_bytes
 from app.schemas import (
     IncidentCreate,
@@ -113,6 +115,7 @@ def list_incidents(
     age_group: Optional[str] = Query(None, description="กรองตามช่วงอายุผู้ก่อเหตุ: under18, adult_or_unknown"),
     limit: int = Query(50, le=200),
     offset: int = Query(0),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     query = db.query(Incident)
@@ -142,6 +145,7 @@ def list_incidents(
 def get_dashboard_summary(
     fiscal_year: Optional[int] = Query(None, description="ปีงบประมาณ พ.ศ."),
     province: Optional[str] = Query(None, description="กรองตามจังหวัด"),
+    current_user: Optional[dict] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
     REGION_7_PROVINCES = ["ขอนแก่น", "ร้อยเอ็ด", "มหาสารคาม", "กาฬสินธุ์"]
@@ -536,10 +540,14 @@ def get_dashboard_summary(
         for k, v in slots.items()
     ]
 
-    recent_incidents = [
-        enrich_incident_out(inc)
-        for inc in sorted(incidents, key=lambda x: (x.incident_date, x.id), reverse=True)[:10]
-    ]
+    # PDPA: only expose case-level recent_incidents when authenticated
+    if current_user:
+        recent_incidents = [
+            enrich_incident_out(inc)
+            for inc in sorted(incidents, key=lambda x: (x.incident_date, x.id), reverse=True)[:10]
+        ]
+    else:
+        recent_incidents = []
 
     pending_count = sum(1 for i in incidents if i.verification_status != "verified")
     verified_count = sum(1 for i in incidents if i.verification_status == "verified")
@@ -586,6 +594,7 @@ def get_dashboard_summary(
 
 @router.post("/import-excel")
 async def import_incidents_from_excel(
+    request: Request,
     file: UploadFile = File(...),
     mode: str = Form("append"),
     current_user: dict = Depends(get_current_user),
@@ -605,9 +614,24 @@ async def import_incidents_from_excel(
     if not filename.endswith(".xlsx"):
         raise HTTPException(status_code=400, detail="กรุณาอัปโหลดไฟล์นามสกุล .xlsx เท่านั้น")
 
-    content = await file.read()
+    max_bytes = settings.MAX_UPLOAD_MB * 1024 * 1024
+    content = await file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"ไฟล์มีขนาดใหญ่เกินกำหนด (สูงสุด {settings.MAX_UPLOAD_MB} MB)",
+        )
     try:
         result = import_excel_bytes(content, db, mode=mode, created_by=current_user)
+        record_audit(
+            db,
+            "import_excel",
+            username=current_user.get("username", ""),
+            role=current_user.get("role", ""),
+            target_type="incident_batch",
+            detail=f"mode={mode}, imported={result.get('imported_count')}, skipped={result.get('skipped_count')}",
+            ip_address=get_client_ip(request),
+        )
         return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -616,7 +640,7 @@ async def import_incidents_from_excel(
 
 
 @router.get("/{id}", response_model=IncidentOut)
-def get_incident(id: int, db: Session = Depends(get_db)):
+def get_incident(id: int, current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     inc = db.query(Incident).filter(Incident.id == id).first()
     if not inc:
         raise HTTPException(status_code=404, detail="ไม่พบข้อมูลเหตุการณ์")
@@ -668,6 +692,11 @@ def create_incident(
     db.add(incident)
     db.commit()
     db.refresh(incident)
+    record_audit(
+        db, "create_incident",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="incident", target_id=str(incident.id), detail=f"province={incident.province}"
+    )
     return enrich_incident_out(incident)
 
 
@@ -710,6 +739,11 @@ def update_incident(
 
     db.commit()
     db.refresh(inc)
+    record_audit(
+        db, "update_incident",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="incident", target_id=str(inc.id), detail=f"province={inc.province}"
+    )
     return enrich_incident_out(inc)
 
 
@@ -736,16 +770,20 @@ def verify_psychiatric_incident(
         "sat_approved_at",
         "sat_approval_notes",
     }
-    if user_role not in ("psychiatric_hospital", "admin"):
-        for k in list(update_data.keys()):
-            if k in sat_fields:
-                del update_data[k]
+    for k in list(update_data.keys()):
+        if k in sat_fields:
+            del update_data[k]
 
     for k, v in update_data.items():
         setattr(inc, k, v)
 
     db.commit()
     db.refresh(inc)
+    record_audit(
+        db, "update_incident",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="incident", target_id=str(inc.id), detail=f"province={inc.province}"
+    )
     return enrich_incident_out(inc)
 
 
@@ -785,6 +823,11 @@ def sat_approve_incident(
 
     db.commit()
     db.refresh(inc)
+    record_audit(
+        db, "sat_approve" if data.sat_approval_status == "approved" else "sat_revoke",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="incident", target_id=str(inc.id), detail=f"status={inc.sat_approval_status}"
+    )
     return enrich_incident_out(inc)
 
 
@@ -807,6 +850,13 @@ def delete_incident(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="ไม่สามารถลบข้อมูลที่หน่วยงานอื่นเป็นผู้บันทึกหรือนำเข้าได้ (ลบได้เฉพาะข้อมูลที่บัญชีของท่านบันทึกไว้เท่านั้น)",
         )
+    deleted_id = inc.id
+    deleted_prov = inc.province
     db.delete(inc)
     db.commit()
+    record_audit(
+        db, "delete_incident",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="incident", target_id=str(deleted_id), detail=f"province={deleted_prov}"
+    )
     return None

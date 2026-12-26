@@ -1,12 +1,13 @@
 import re
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User
+from app.models import User, AuditLog
 from app.schemas import UserOut, UserCreate, UserUpdate
 from app.auth_util import get_current_user, hash_password
+from app.audit import record_audit, get_client_ip
 from app.routers.auth import ROLE_META
 
 router = APIRouter(prefix="/api/users", tags=["User Management"])
@@ -36,6 +37,31 @@ def _to_user_out(user: User) -> UserOut:
         created_at=user.created_at,
         updated_at=user.updated_at,
     )
+
+
+@router.get("/audit-logs")
+def list_audit_logs(
+    limit: int = 100,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_admin(current_user)
+    safe_limit = min(max(limit, 1), 500)
+    rows = db.query(AuditLog).order_by(AuditLog.id.desc()).limit(safe_limit).all()
+    return [
+        {
+            "id": r.id,
+            "username": r.username,
+            "role": r.role,
+            "action": r.action,
+            "target_type": r.target_type,
+            "target_id": r.target_id,
+            "detail": r.detail,
+            "ip_address": r.ip_address,
+            "created_at": r.created_at,
+        }
+        for r in rows
+    ]
 
 
 @router.get("", response_model=List[UserOut])
@@ -87,6 +113,11 @@ def create_user(
     db.add(user)
     db.commit()
     db.refresh(user)
+    record_audit(
+        db, "create_user",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="user", target_id=str(user.id), detail=f"created={user.username}, role={user.role}"
+    )
     return _to_user_out(user)
 
 
@@ -131,6 +162,11 @@ def update_user(
 
     db.commit()
     db.refresh(user)
+    record_audit(
+        db, "update_user",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="user", target_id=str(user.id), detail=f"updated={user.username}, active={user.is_active}, role={user.role}"
+    )
     return _to_user_out(user)
 
 
@@ -149,6 +185,12 @@ def delete_user(
     if user.username == current_user.get("username"):
         raise HTTPException(status_code=400, detail="ไม่สามารถลบบัญชี Admin ของตนเองได้")
 
+    deleted_name = user.username
     db.delete(user)
     db.commit()
+    record_audit(
+        db, "delete_user",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="user", target_id=str(user_id), detail=f"deleted={deleted_name}"
+    )
     return None

@@ -12,52 +12,7 @@ export interface UserRole {
   access_token?: string
 }
 
-export const TEST_CREDENTIALS = [
-  {
-    role: 'mhc',
-    step: 1,
-    roleTitle: 'สิทธิ์ที่ 1: เจ้าหน้าที่ศูนย์สุขภาพจิตที่ 7',
-    username: 'mhc_officer',
-    password: 'password123',
-    agency: 'ศูนย์สุขภาพจิตที่ 7 ขอนแก่น',
-    description: 'นำเข้า Excel (Append), คีย์และแก้ไขได้ครบทุกข้อ 1–11 (ลบได้เฉพาะเคสของตนเอง)',
-    badgeColor: 'bg-sky-100 text-sky-800 border-sky-200',
-    btnGradient: 'from-sky-600 to-indigo-600'
-  },
-  {
-    role: 'psychiatric_hospital',
-    step: 2,
-    roleTitle: 'สิทธิ์ที่ 2: เจ้าหน้าที่ รพ.จิตเวชขอนแก่นราชนครินทร์ (Final Approve)',
-    username: 'psych_officer',
-    password: 'password123',
-    agency: 'โรงพยาบาลจิตเวชขอนแก่นราชนครินทร์',
-    description: 'ทำได้ครบทุกข้อ 1–11 + สิทธิ์พิเศษกด Approve ตรวจสอบความถูกต้องครั้งสุดท้ายเพื่อปลดล็อกส่งออก Word/PDF',
-    badgeColor: 'bg-blue-100 text-blue-800 border-blue-200',
-    btnGradient: 'from-blue-600 to-sky-500'
-  },
-  {
-    role: 'child_psychiatric',
-    step: 2,
-    roleTitle: 'สิทธิ์ที่ 3: เจ้าหน้าที่ ส.เด็กอีสาน',
-    username: 'child_psych_officer',
-    password: 'password123',
-    agency: 'สถาบันสุขภาพจิตเด็กและวัยรุ่นภาคตะวันออกเฉียงเหนือ (ส.เด็กอีสาน)',
-    description: 'นำเข้า Excel (Append), คีย์และแก้ไขได้ครบทุกข้อ 1–11 (ลบได้เฉพาะเคสของตนเอง)',
-    badgeColor: 'bg-teal-100 text-teal-800 border-teal-200',
-    btnGradient: 'from-teal-600 to-emerald-600'
-  },
-  {
-    role: 'admin',
-    step: 0,
-    roleTitle: 'สิทธิ์ที่ 4: ผู้ดูแลระบบ (Admin 07)',
-    username: 'admin07',
-    password: 'password123',
-    agency: 'ผู้ดูแลระบบกลาง เขตสุขภาพที่ 7 (Admin 07)',
-    description: 'จัดการข้อมูลได้ทุกอย่าง (ข้อ 1–11, นำเข้า Excel Append/Replace, ลบได้ทุกเคส) — Final Approve เฉพาะ รพจ.ขอนแก่น',
-    badgeColor: 'bg-blue-900 text-sky-200 border-blue-800',
-    btnGradient: 'from-blue-900 to-sky-700'
-  }
-]
+export const TEST_CREDENTIALS: any[] = []
 
 export const PRESET_ROLES: Record<string, UserRole> = {
   mhc: {

@@ -51,22 +51,24 @@
       <!-- Export & Delete Buttons -->
       <div v-if="incident" class="flex flex-wrap items-center gap-2">
         <template v-if="incident.sat_approval_status === 'approved'">
-          <a
-            :href="apiUrl(`/api/incidents/${incidentId}/export/docx`)"
+          <button
+            type="button"
+            @click="handleExport('docx')"
             class="px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-xs font-semibold text-blue-700 flex items-center gap-1.5 transition-colors shadow-sm"
             title="ดาวน์โหลด Word เพื่อนำส่งส่วนกลาง (PM กบบส.)"
           >
             <FileText class="w-4 h-4 text-blue-600" />
             <span>ดาวน์โหลด Word (.docx)</span>
-          </a>
-          <a
-            :href="apiUrl(`/api/incidents/${incidentId}/export/pdf`)"
+          </button>
+          <button
+            type="button"
+            @click="handleExport('pdf')"
             class="px-3.5 py-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-700 flex items-center gap-1.5 transition-colors shadow-sm"
             title="ดาวน์โหลด PDF เพื่อนำส่งส่วนกลาง (PM กบบส.)"
           >
             <FileDown class="w-4 h-4 text-red-600" />
             <span>ดาวน์โหลด PDF</span>
-          </a>
+          </button>
         </template>
         <template v-else>
           <span
@@ -213,8 +215,16 @@ import ConfirmDeleteModal from '~/components/ConfirmDeleteModal.vue'
 import { useApi } from '~/composables/useApi'
 import { useAuth } from '~/composables/useAuth'
 
-const { apiUrl } = useApi()
+const { downloadAuthorizedFile } = useApi()
 const { isLoggedIn, isStep2Verifier, canApproveSAT, canDeleteIncident, token, currentUser } = useAuth()
+
+const handleExport = async (fmt) => {
+  try {
+    await downloadAuthorizedFile(`/api/incidents/${incidentId}/export/${fmt}`, `SMIV_${incidentId}.${fmt}`, token.value)
+  } catch (e) {
+    alert(e.message || 'ดาวน์โหลดไม่สำเร็จ')
+  }
+}
 
 const route = useRoute()
 const incidentId = route.params.id
@@ -270,9 +280,16 @@ const handleVerified = (updated) => {
 }
 
 const fetchIncident = async () => {
+  if (!isLoggedIn.value) {
+    loading.value = false
+    navigateTo(`/login?redirect=/incidents/${incidentId}`)
+    return
+  }
   loading.value = true
   try {
-    const res = await $fetch(`/api/incidents/${incidentId}`)
+    const res = await $fetch(`/api/incidents/${incidentId}`, {
+      headers: token.value ? { Authorization: `Bearer ${token.value}` } : {}
+    })
     incident.value = res
   } catch (e) {
     alert('ไม่พบข้อมูลเหตุการณ์นี้: ' + e.message)

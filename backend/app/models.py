@@ -180,3 +180,17 @@ class User(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    username = Column(String(100), nullable=True, default="", index=True)
+    role = Column(String(50), nullable=True, default="")
+    action = Column(String(80), nullable=False, index=True)
+    target_type = Column(String(50), nullable=True, default="")
+    target_id = Column(String(80), nullable=True, default="")
+    detail = Column(Text, nullable=True, default="")
+    ip_address = Column(String(80), nullable=True, default="")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

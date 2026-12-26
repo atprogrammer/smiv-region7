@@ -311,25 +311,27 @@
                     <span>ดูข้อมูล</span>
                   </NuxtLink>
 
-                  <!-- Word & PDF Export (Gated by SAT Approval) -->
+                  <!-- Word & PDF Export (Gated by SAT Approval + Auth) -->
                   <template v-if="item.sat_approval_status === 'approved'">
-                    <a
-                      :href="apiUrl(`/api/incidents/${item.id}/export/docx`)"
+                    <button
+                      type="button"
+                      @click="handleExport(item.id, 'docx')"
                       class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors flex items-center gap-1"
                       title="ดาวน์โหลด Word (.docx)"
                     >
                       <FileText class="w-3.5 h-3.5" />
                       <span>Word</span>
-                    </a>
+                    </button>
 
-                    <a
-                      :href="apiUrl(`/api/incidents/${item.id}/export/pdf`)"
+                    <button
+                      type="button"
+                      @click="handleExport(item.id, 'pdf')"
                       class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-red-50 text-red-700 hover:bg-red-100 transition-colors flex items-center gap-1"
                       title="ดาวน์โหลด PDF"
                     >
                       <FileDown class="w-3.5 h-3.5" />
                       <span>PDF</span>
-                    </a>
+                    </button>
                   </template>
                   <span
                     v-else
@@ -464,8 +466,16 @@ import ConfirmDeleteModal from '~/components/ConfirmDeleteModal.vue'
 import { useAuth } from '~/composables/useAuth'
 import { useApi } from '~/composables/useApi'
 
-const { isLoggedIn, currentUser, isMHC, isPsychHospital, isChildPsych, isAdmin, isStep2Verifier, canDeleteIncident } = useAuth()
-const { apiUrl } = useApi()
+const { isLoggedIn, currentUser, isMHC, isPsychHospital, isChildPsych, isAdmin, isStep2Verifier, canDeleteIncident, token } = useAuth()
+const { apiUrl, downloadAuthorizedFile } = useApi()
+
+const handleExport = async (id, fmt) => {
+  try {
+    await downloadAuthorizedFile(`/api/incidents/${id}/export/${fmt}`, `SMIV_${id}.${fmt}`, token.value)
+  } catch (e) {
+    alert(e.message || 'ดาวน์โหลดไม่สำเร็จ')
+  }
+}
 
 const incidents = ref([])
 const loading = ref(true)
@@ -530,6 +540,11 @@ const handleImportExcel = async () => {
 let searchTimeout = null
 
 const fetchIncidents = async () => {
+  if (!isLoggedIn.value) {
+    incidents.value = []
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
     const params = new URLSearchParams()
@@ -539,7 +554,9 @@ const fetchIncidents = async () => {
     if (selectedVerificationStatus.value) params.append('verification_status', selectedVerificationStatus.value)
     if (selectedAgeGroup.value) params.append('age_group', selectedAgeGroup.value)
 
-    const res = await $fetch(`/api/incidents?${params.toString()}`)
+    const res = await $fetch(`/api/incidents?${params.toString()}`, {
+      headers: token.value ? { Authorization: `Bearer ${token.value}` } : {}
+    })
     incidents.value = res || []
   } catch (e) {
     console.error('Failed to fetch incidents:', e)

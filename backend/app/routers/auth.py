@@ -1,15 +1,24 @@
+import os
+import time
 import logging
+from collections import defaultdict
 from typing import List
-from fastapi import APIRouter, HTTPException, Depends, status
+from fastapi import APIRouter, HTTPException, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db, SessionLocal
 from app.models import User
 from app.schemas import UserProfile, LoginRequest
 from app.auth_util import generate_token, get_current_user, hash_password, verify_password
+from app.audit import record_audit, get_client_ip
 
 logger = logging.getLogger("SVIRS.auth")
 router = APIRouter(prefix="/api/auth", tags=["Authentication & Roles"])
+
+# Sliding-window brute-force rate limiter: max 10 failed attempts per 5 minutes per IP
+_LOGIN_FAILURES = defaultdict(list)
+RATE_LIMIT_MAX_FAILS = 10
+RATE_LIMIT_WINDOW_SEC = 300
 
 ROLE_META = {
     "mhc": {
@@ -75,10 +84,12 @@ ROLE_META = {
     },
 }
 
+DEFAULT_SEED_PASSWORD = os.getenv("DEFAULT_SEED_PASSWORD", "password123")
+
 DEFAULT_USERS_SEED = [
     {
         "username": "mhc_officer",
-        "password": "password123",
+        "password": DEFAULT_SEED_PASSWORD,
         "role": "mhc",
         "agency": "ศูนย์สุขภาพจิตที่ 7 (ขอนแก่น)",
         "display_name": "นักวิชาการสาธารณสุข / ศูนย์สุขภาพจิตที่ 7",
@@ -86,7 +97,7 @@ DEFAULT_USERS_SEED = [
     },
     {
         "username": "psych_officer",
-        "password": "password123",
+        "password": DEFAULT_SEED_PASSWORD,
         "role": "psychiatric_hospital",
         "agency": "โรงพยาบาลจิตเวชขอนแก่นราชนครินทร์",
         "display_name": "พยาบาลวิชาชีพ / หน.ทีม SAT รพ.จิตเวชขอนแก่นราชนครินทร์",
@@ -94,7 +105,7 @@ DEFAULT_USERS_SEED = [
     },
     {
         "username": "child_psych_officer",
-        "password": "password123",
+        "password": DEFAULT_SEED_PASSWORD,
         "role": "child_psychiatric",
         "agency": "สถาบันสุขภาพจิตเด็กและวัยรุ่นภาคตะวันออกเฉียงเหนือ (ส.เด็กอีสาน)",
         "display_name": "เจ้าหน้าที่ ส.เด็กอีสาน",
@@ -102,21 +113,13 @@ DEFAULT_USERS_SEED = [
     },
     {
         "username": "admin07",
-        "password": "password123",
+        "password": DEFAULT_SEED_PASSWORD,
         "role": "admin",
         "agency": "ผู้ดูแลระบบกลาง เขตสุขภาพที่ 7 (Admin 07)",
         "display_name": "ผู้ดูแลระบบ (Admin 07 - จัดการข้อมูลได้ทุกอย่าง)",
         "position": "ผู้ดูแลระบบสารสนเทศ เขตสุขภาพที่ 7 (Admin 07)",
     },
 ]
-
-# Legacy shortcut passwords accepted ONLY while a seeded account still keeps its default password123
-LEGACY_SHORTCUT_PASSWORDS = {
-    "mhc_officer": ["mhc123", "123456", "password"],
-    "psych_officer": ["psych123", "123456", "password"],
-    "child_psych_officer": ["child123", "123456", "password"],
-    "admin07": ["admin07", "admin123", "123456", "password"],
-}
 
 # Alias mapping for ease of login
 ALIASES = {
@@ -184,29 +187,41 @@ def seed_default_users():
 
 
 @router.post("/login", response_model=UserProfile)
-def login(req: LoginRequest, db: Session = Depends(get_db)):
+def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    ip = get_client_ip(request)
+    now = time.time()
+    recent_fails = [t for t in _LOGIN_FAILURES[ip] if now - t < RATE_LIMIT_WINDOW_SEC]
+    _LOGIN_FAILURES[ip] = recent_fails
+    if len(recent_fails) >= RATE_LIMIT_MAX_FAILS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="พยายามเข้าสู่ระบบผิดพลาดเกินจำนวนที่กำหนด กรุณารอ 5 นาทีแล้วลองใหม่อีกครั้ง",
+        )
+
     raw_uname = req.username.strip().lower()
     compact_uname = raw_uname.replace(" ", "")
     resolved_uname = ALIASES.get(compact_uname, raw_uname)
 
     user = db.query(User).filter(User.username == resolved_uname).first()
     if not user:
-        raise HTTPException(status_code=401, detail="ไม่พบชื่อผู้ใช้งานนี้ในระบบ")
+        _LOGIN_FAILURES[ip].append(now)
+        record_audit(db, "login_failed", username=raw_uname, detail="user_not_found", ip_address=ip)
+        raise HTTPException(status_code=401, detail="ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง")
 
     if not user.is_active:
+        record_audit(db, "login_blocked", username=user.username, role=user.role, detail="inactive_account", ip_address=ip)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="บัญชีผู้ใช้งานนี้ถูกปิดการใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบ (Admin 07)",
         )
 
-    pw_ok = verify_password(req.password, user.password_hash)
-    if not pw_ok and user.username in LEGACY_SHORTCUT_PASSWORDS:
-        if req.password in LEGACY_SHORTCUT_PASSWORDS[user.username] and verify_password("password123", user.password_hash):
-            pw_ok = True
+    if not verify_password(req.password, user.password_hash):
+        _LOGIN_FAILURES[ip].append(now)
+        record_audit(db, "login_failed", username=user.username, role=user.role, detail="invalid_password", ip_address=ip)
+        raise HTTPException(status_code=401, detail="ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง")
 
-    if not pw_ok:
-        raise HTTPException(status_code=401, detail="รหัสผ่านไม่ถูกต้อง")
-
+    _LOGIN_FAILURES.pop(ip, None)
+    record_audit(db, "login_success", username=user.username, role=user.role, target_type="user", target_id=str(user.id), ip_address=ip)
     token = generate_token(user.username, user.role)
     return build_user_profile(user, token=token)
 
@@ -221,7 +236,9 @@ def get_me(current_user: dict = Depends(get_current_user), db: Session = Depends
 
 
 @router.get("/roles", response_model=List[UserProfile])
-def list_roles(db: Session = Depends(get_db)):
-    """Returns list of seeded active accounts for display."""
+def list_roles(current_user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Requires admin role to prevent public account enumeration."""
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="เฉพาะ Admin 07 เท่านั้น")
     users = db.query(User).filter(User.is_active == True).order_by(User.id.asc()).all()
     return [build_user_profile(u) for u in users]

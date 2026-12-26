@@ -9,7 +9,7 @@ from typing import Optional
 from fastapi import HTTPException, status, Header
 
 # Secret key for signing session tokens (MUST be overridden via SECRET_KEY env var in production)
-SECRET_KEY = os.getenv("SECRET_KEY", "change-me-in-production-smiv-secret")
+SECRET_KEY = os.getenv("SECRET_KEY", "dev-local-only-change-in-production")
 
 
 def hash_password(password: str) -> str:
@@ -120,5 +120,16 @@ def get_current_user(
             
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="กรุณาเข้าสู่ระบบก่อนดำเนินการ (การเพิ่ม ลบ หรือแก้ไขข้อมูล ต้องผ่านการเข้าสู่ระบบก่อนเท่านั้น)"
+        detail="กรุณาเข้าสู่ระบบก่อนดำเนินการ (การเข้าถึงข้อมูลรายเคส เพิ่ม ลบ หรือแก้ไข ต้องผ่านการเข้าสู่ระบบก่อนเท่านั้น)"
     )
+
+
+def get_optional_user(
+    authorization: Optional[str] = Header(None, alias="Authorization"),
+    x_auth_token: Optional[str] = Header(None, alias="X-Auth-Token")
+) -> Optional[dict]:
+    """Returns active user payload when a valid Bearer token is provided, otherwise None."""
+    try:
+        return get_current_user(authorization=authorization, x_auth_token=x_auth_token)
+    except HTTPException:
+        return None

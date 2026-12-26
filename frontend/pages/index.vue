@@ -213,7 +213,18 @@
           </NuxtLink>
         </div>
 
-        <div class="overflow-x-auto">
+        <div v-if="!isLoggedIn" class="p-10 text-center space-y-3">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center">
+            <Lock class="w-6 h-6" />
+          </div>
+          <div class="font-bold text-slate-900">เข้าสู่ระบบเพื่อดูข้อมูลเหตุการณ์รายเคสและดาวน์โหลดรายงาน</div>
+          <p class="text-xs text-slate-500">เพื่อคุ้มครองข้อมูลส่วนบุคคล (PDPA) บุคคลทั่วไปสามารถดูได้เฉพาะสถิติภาพรวมด้านบนเท่านั้น</p>
+          <NuxtLink to="/login?redirect=/" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white text-xs font-bold shadow-sm">
+            <Lock class="w-3.5 h-3.5" />
+            <span>เข้าสู่ระบบ</span>
+          </NuxtLink>
+        </div>
+        <div v-else class="overflow-x-auto">
           <table class="w-full text-left text-sm text-slate-600">
             <thead class="bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
               <tr>
@@ -335,22 +346,24 @@
                       <span>{{ isLoggedIn ? 'แก้ไข' : 'ดูข้อมูล' }}</span>
                     </NuxtLink>
                     <template v-if="item.sat_approval_status === 'approved'">
-                      <a
-                        :href="apiUrl(`/api/incidents/${item.id}/export/docx`)"
+                      <button
+                        type="button"
+                        @click="handleExport(item.id, 'docx')"
                         class="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/60 flex items-center gap-1 transition-colors"
                         title="ดาวน์โหลด Word ตามแม่แบบ"
                       >
                         <FileText class="w-3.5 h-3.5" />
                         <span>Word</span>
-                      </a>
-                      <a
-                        :href="apiUrl(`/api/incidents/${item.id}/export/pdf`)"
+                      </button>
+                      <button
+                        type="button"
+                        @click="handleExport(item.id, 'pdf')"
                         class="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-red-50 text-red-700 hover:bg-red-100 border border-red-200/60 flex items-center gap-1 transition-colors"
                         title="ดาวน์โหลด PDF ตามแม่แบบ"
                       >
                         <FileDown class="w-3.5 h-3.5" />
                         <span>PDF</span>
-                      </a>
+                      </button>
                     </template>
                     <span
                       v-else
@@ -402,8 +415,16 @@ import ConfirmDeleteModal from '~/components/ConfirmDeleteModal.vue'
 import { useApi } from '~/composables/useApi'
 import { useAuth } from '~/composables/useAuth'
 
-const { apiUrl } = useApi()
-const { isLoggedIn, isMHC, isChildPsych, isAdmin, isStep2Verifier, canDeleteIncident } = useAuth()
+const { downloadAuthorizedFile } = useApi()
+const { isLoggedIn, isMHC, isChildPsych, isAdmin, isStep2Verifier, canDeleteIncident, token } = useAuth()
+
+const handleExport = async (id, fmt) => {
+  try {
+    await downloadAuthorizedFile(`/api/incidents/${id}/export/${fmt}`, `SMIV_${id}.${fmt}`, token.value)
+  } catch (e) {
+    alert(e.message || 'ดาวน์โหลดไม่สำเร็จ')
+  }
+}
 
 
 const currentThaiYear = new Date().getFullYear() + 543
@@ -433,7 +454,9 @@ const fetchDashboard = async () => {
     if (selectedYear.value) params.append('fiscal_year', selectedYear.value)
     if (selectedProvince.value) params.append('province', selectedProvince.value)
 
-    const res = await $fetch(`/api/incidents/dashboard/summary?${params.toString()}`)
+    const res = await $fetch(`/api/incidents/dashboard/summary?${params.toString()}`, {
+      headers: token.value ? { Authorization: `Bearer ${token.value}` } : {}
+    })
     summary.value = res
     if (res.available_fiscal_years && res.available_fiscal_years.length) {
       availableYears.value = res.available_fiscal_years
