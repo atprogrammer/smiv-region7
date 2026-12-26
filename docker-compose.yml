@@ -1,0 +1,49 @@
+name: smiv-dashboard
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: smiv_app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3095}:80"
+    environment:
+      - TZ=Asia/Bangkok
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production-smiv-secret}
+      - DATABASE_URL=mysql+pymysql://${MYSQL_USER:-smiv_user}:${MYSQL_PASSWORD:-change_me}@mysql:3306/${MYSQL_DATABASE:-smiv_db}?charset=utf8mb4
+      - USE_SQLITE_FALLBACK=false
+      - SEED_SAMPLE_DATA=${SEED_SAMPLE_DATA:-true}
+      - NUXT_APP_BASE_URL=${NUXT_APP_BASE_URL:-/svirs/}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.0
+    container_name: smiv_mysql
+    restart: unless-stopped
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+      --default-time-zone=+07:00
+    environment:
+      - TZ=Asia/Bangkok
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-change_me_root}
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-smiv_db}
+      - MYSQL_USER=${MYSQL_USER:-smiv_user}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-change_me}
+    volumes:
+      - smiv_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u $$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  smiv_mysql_data:
+    name: smiv_mysql_data

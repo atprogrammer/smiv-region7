@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply text-slate-800 antialiased font-sarabun;
+    background: linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 38%, #f8fbff 75%, #eff6ff 100%);
+    min-height: 100vh;
+  }
+}
+
+/* 2026 Aurora Mesh + Fine Architectural Dot-Grid (Digital Mental Health) */
+.dmh-digital-bg {
+  background-color: #f4f8ff;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.28) 0px, transparent 48%),
+    radial-gradient(at 98% 2%, rgba(99, 102, 241, 0.22) 0px, transparent 46%),
+    radial-gradient(at 100% 65%, rgba(20, 184, 166, 0.16) 0px, transparent 48%),
+    radial-gradient(at 0% 80%, rgba(59, 130, 246, 0.18) 0px, transparent 48%),
+    radial-gradient(at 50% 45%, rgba(224, 242, 254, 0.55) 0px, transparent 58%),
+    url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='2' cy='2' r='1' fill='%233b82f6' fill-opacity='0.14'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #eff6ff 0%, #f8fbff 55%, #ffffff 100%);
+  background-attachment: fixed;
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.80);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-radius: 1.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 32px -12px rgba(37, 99, 235, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.hero-aurora {
+  background-color: #1d4ed8;
+  background-image:
+    radial-gradient(at 12% 18%, rgba(56, 189, 248, 0.65) 0px, transparent 46%),
+    radial-gradient(at 88% 8%, rgba(129, 140, 248, 0.72) 0px, transparent 45%),
+    radial-gradient(at 78% 92%, rgba(45, 212, 191, 0.45) 0px, transparent 48%),
+    url("data:image/svg+xml,%3Csvg width='28' height='28' viewBox='0 0 28 28' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='2' cy='2' r='1.1' fill='%23ffffff' fill-opacity='0.18'/%3E%3C/svg%3E"),
+    linear-gradient(125deg, #1e40af 0%, #2563eb 35%, #0ea5e9 72%, #06b6d4 100%);
+}
+
+/* Custom styles for A4 Document Preview */
+.a4-page {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 15mm 15mm 15mm 15mm;
+  margin: 0 auto;
+  background: white;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  font-family: 'TH SarabunPSK', 'Sarabun', sans-serif;
+  box-sizing: border-box;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .a4-page, .a4-page * {
+    visibility: visible;
+  }
+  .a4-page {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
+    padding: 12mm;
+    box-shadow: none;
+    width: 100%;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
