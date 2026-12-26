@@ -178,7 +178,7 @@
               <th class="px-4 py-3">จังหวัด</th>
               <th class="px-4 py-3 text-center">เสียชีวิต</th>
               <th class="px-4 py-3 text-center">บาดเจ็บ</th>
-              <th class="px-4 py-3 text-center">ประวัติจิตเวช (Step 2)</th>
+              <th class="px-4 py-3 text-center">สถานะอนุมัติ (รพจ.ขอนแก่น)</th>
               <th class="px-4 py-3 text-right">การจัดการ</th>
             </tr>
           </thead>
@@ -205,13 +205,6 @@
                     class="px-1.5 py-0.2 rounded-md bg-teal-100 text-teal-800 text-[10px] font-extrabold border border-teal-200"
                   >
                     &lt;18 ปี ({{ item.perpetrator_age }} ปี)
-                  </span>
-                  <span
-                    v-if="isStep2Verifier && item.verification_status !== 'verified' && ((isChildPsych && item.perpetrator_age !== null && item.perpetrator_age < 18) || (isPsychHospital && (item.perpetrator_age === null || item.perpetrator_age === undefined || item.perpetrator_age >= 18)))"
-                    class="px-1.5 py-0.2 rounded-md text-[10px] font-extrabold"
-                    :class="isChildPsych ? 'bg-teal-600 text-white' : 'bg-purple-100 text-purple-700'"
-                  >
-                    รอตรวจ
                   </span>
                 </NuxtLink>
                 <div class="text-xs font-normal text-slate-400 truncate max-w-xs mt-0.5">
@@ -245,46 +238,24 @@
                 </span>
               </td>
 
-              <!-- Verification Status Badge (Step 2) -->
+              <!-- Final Approval Status Badge (รพจ.ขอนแก่น) -->
               <td class="px-4 py-3.5 text-center whitespace-nowrap">
                 <span
-                  v-if="item.verification_status === 'verified'"
-                  class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
-                  :title="`รับรองโดย ${item.verified_by_name || 'รพ.จิตเวชขอนแก่น'} เมื่อ ${item.verified_at || '-'}`"
+                  v-if="item.sat_approval_status === 'approved'"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200"
+                  :title="`Approve ครั้งสุดท้ายโดย ${item.sat_approved_by_name || 'รพ.จิตเวชขอนแก่นฯ'} พร้อมส่งออก Word/PDF`"
                 >
-                  <CheckCircle2 class="w-3.5 h-3.5 text-emerald-600" />
-                  <span>รับรองแล้ว</span>
-                </span>
-                <span
-                  v-else-if="item.perpetrator_age !== null && item.perpetrator_age !== undefined && item.perpetrator_age < 18"
-                  class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200"
-                >
-                  <Clock class="w-3.5 h-3.5 text-teal-600" />
-                  <span>รอ ส.เด็กอีสาน</span>
+                  <CheckCircle2 class="w-3.5 h-3.5 text-sky-600" />
+                  <span>Approve แล้ว (พร้อมส่ง)</span>
                 </span>
                 <span
                   v-else
-                  class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200"
+                  title="รอ รพจ.ขอนแก่น ตรวจสอบความถูกต้องและกด Approve ครั้งสุดท้ายก่อนส่งออก Word/PDF"
                 >
                   <Clock class="w-3.5 h-3.5 text-amber-600" />
-                  <span>รอ รพ.จิตเวช</span>
+                  <span>รอ รพจ.ขอนแก่น Approve</span>
                 </span>
-                <div class="mt-1">
-                  <span
-                    v-if="item.sat_approval_status === 'approved'"
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200"
-                    title="หน.ทีม SAT Approve แล้ว พร้อมดาวน์โหลดส่งส่วนกลาง"
-                  >
-                    ✓ SAT Approve
-                  </span>
-                  <span
-                    v-else
-                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200"
-                    title="รอ หน.ทีม SAT (รพจ.ขอนแก่น) กด Approve ก่อนดาวน์โหลด"
-                  >
-                    รอ SAT Approve
-                  </span>
-                </div>
               </td>
 
               <td class="px-4 py-3.5 text-right whitespace-nowrap">

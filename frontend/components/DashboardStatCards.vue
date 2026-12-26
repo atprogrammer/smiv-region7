@@ -145,69 +145,56 @@
       </div>
     </div>
 
-    <!-- 2-Step Verification + Step 3 SAT Approval Progress Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50/70 border border-amber-200/80 p-4 flex items-center justify-between shadow-xs">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+    <!-- Final Approve Workflow Status Cards (Unified Flow + รพจ.ขอนแก่น Final Gate) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="glass-card relative overflow-hidden p-4 flex items-center justify-between gap-3 border border-amber-200/80 bg-gradient-to-br from-amber-50/90 via-white/80 to-orange-50/70 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+        <div class="absolute -right-6 -top-6 w-20 h-20 bg-amber-300/25 rounded-full blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-md shadow-amber-500/25 shrink-0">
             <Clock class="w-5 h-5" />
           </div>
-          <div>
-            <div class="text-xs font-bold text-amber-900">รอตรวจสอบ Step 2</div>
-            <div class="text-[11px] text-amber-700">รอ รพ.จิตเวชฯ / ส.เด็กอีสาน</div>
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-amber-950 truncate">รอ รพจ.ขอนแก่น Approve ครั้งสุดท้าย</div>
+            <div class="text-[11px] text-amber-700/90 mt-0.5 leading-snug">รอตรวจสอบความถูกต้องก่อนส่งออก Word/PDF</div>
           </div>
         </div>
-        <div class="text-right">
-          <div class="text-2xl font-black text-amber-900">{{ summary.pending_verification_count || 0 }}</div>
+        <div class="relative z-10 text-right shrink-0 pl-2">
+          <div class="text-3xl font-black text-amber-700 leading-none">{{ summary.sat_pending_count || 0 }}</div>
           <span class="text-[10px] font-bold text-amber-700 uppercase">เหตุ</span>
         </div>
       </div>
 
-      <div class="rounded-2xl bg-gradient-to-r from-teal-50 to-cyan-50/70 border border-teal-200/80 p-4 flex items-center justify-between shadow-xs">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-xs shrink-0">
-            <UserCheck class="w-5 h-5" />
-          </div>
-          <div>
-            <div class="text-xs font-bold text-teal-950">เคสอายุ &lt; 18 ปี</div>
-            <div class="text-[11px] text-teal-700">ส.เด็กอีสาน (รอ {{ summary.under18_pending_count || 0 }})</div>
-          </div>
-        </div>
-        <div class="text-right">
-          <div class="text-2xl font-black text-teal-950">{{ summary.under18_count || 0 }}</div>
-          <span class="text-[10px] font-bold text-teal-700 uppercase">เหตุ</span>
-        </div>
-      </div>
-
-      <div class="rounded-2xl bg-gradient-to-r from-indigo-50 to-sky-50/80 border border-indigo-200/80 p-4 flex items-center justify-between shadow-xs">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
-            <ShieldCheck class="w-5 h-5" />
-          </div>
-          <div>
-            <div class="text-xs font-bold text-indigo-950">รับรอง Step 2 แล้ว</div>
-            <div class="text-[11px] text-indigo-700">ยืนยันข้อ 4–8 เรียบร้อย</div>
-          </div>
-        </div>
-        <div class="text-right">
-          <div class="text-2xl font-black text-indigo-950">{{ summary.verified_count || 0 }}</div>
-          <span class="text-[10px] font-bold text-indigo-700 uppercase">เหตุ</span>
-        </div>
-      </div>
-
-      <div class="rounded-2xl bg-gradient-to-r from-blue-50 via-sky-50 to-white border border-blue-200/90 p-4 flex items-center justify-between shadow-xs">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+      <div class="glass-card relative overflow-hidden p-4 flex items-center justify-between gap-3 border border-sky-200/90 bg-gradient-to-br from-sky-50/90 via-white/85 to-blue-50/80 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+        <div class="absolute -right-6 -top-6 w-20 h-20 bg-sky-300/30 rounded-full blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-sky-500 text-white flex items-center justify-center shadow-md shadow-blue-500/25 shrink-0">
             <BadgeCheck class="w-5 h-5" />
           </div>
-          <div>
-            <div class="text-xs font-bold text-blue-950">หน.ทีม SAT Approve</div>
-            <div class="text-[11px] text-blue-700">รอ Approve {{ summary.sat_pending_count || 0 }} เหตุ</div>
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-blue-950 truncate">ผ่านการ Approve แล้ว (พร้อมส่งส่วนกลาง)</div>
+            <div class="text-[11px] text-blue-700/90 mt-0.5 leading-snug">รพ.จิตเวชขอนแก่นฯ ยืนยันแล้ว ส่งออก Word/PDF ได้</div>
           </div>
         </div>
-        <div class="text-right">
-          <div class="text-2xl font-black text-blue-900">{{ summary.sat_approved_count || 0 }}</div>
+        <div class="relative z-10 text-right shrink-0 pl-2">
+          <div class="text-3xl font-black text-blue-700 leading-none">{{ summary.sat_approved_count || 0 }}</div>
           <span class="text-[10px] font-bold text-blue-600 uppercase">พร้อมส่ง</span>
+        </div>
+      </div>
+
+      <div class="glass-card relative overflow-hidden p-4 flex items-center justify-between gap-3 border border-teal-200/80 bg-gradient-to-br from-teal-50/90 via-white/80 to-cyan-50/70 hover:-translate-y-0.5 hover:shadow-lg transition-all duration-300">
+        <div class="absolute -right-6 -top-6 w-20 h-20 bg-teal-300/25 rounded-full blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-teal-600 to-cyan-500 text-white flex items-center justify-center shadow-md shadow-teal-500/25 shrink-0">
+            <UserCheck class="w-5 h-5" />
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs sm:text-sm font-extrabold text-teal-950 truncate">เคสเด็กและเยาวชน (อายุ &lt; 18 ปี)</div>
+            <div class="text-[11px] text-teal-700/90 mt-0.5 leading-snug">กลุ่มเปราะบางเด็กและเยาวชน (ส.เด็กอีสาน)</div>
+          </div>
+        </div>
+        <div class="relative z-10 text-right shrink-0 pl-2">
+          <div class="text-3xl font-black text-teal-700 leading-none">{{ summary.under18_count || 0 }}</div>
+          <span class="text-[10px] font-bold text-teal-700 uppercase">เหตุ</span>
         </div>
       </div>
     </div>
@@ -257,7 +244,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { UserX, HeartPulse, Activity, Clock, ShieldCheck, UserCheck, BadgeCheck } from 'lucide-vue-next'
+import { UserX, HeartPulse, Activity, Clock, UserCheck, BadgeCheck } from 'lucide-vue-next'
 
 const props = defineProps({
   summary: {
