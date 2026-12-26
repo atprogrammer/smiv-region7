@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import engine, Base, SessionLocal, run_auto_migrations
-from app.models import Incident, User, AuditLog
+from app.models import Incident, User, AuditLog, SystemSetting
 from app.routers import incidents, exports, auth, users
 
 logging.basicConfig(level=logging.INFO)

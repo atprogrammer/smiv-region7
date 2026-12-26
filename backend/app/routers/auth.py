@@ -7,8 +7,8 @@ from fastapi import APIRouter, HTTPException, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db, SessionLocal
-from app.models import User
-from app.schemas import UserProfile, LoginRequest
+from app.models import User, SystemSetting
+from app.schemas import UserProfile, LoginRequest, DemoModeStatus, DemoLoginRequest
 from app.auth_util import generate_token, get_current_user, hash_password, verify_password
 from app.audit import record_audit, get_client_ip
 
@@ -222,6 +222,50 @@ def login(req: LoginRequest, request: Request, db: Session = Depends(get_db)):
 
     _LOGIN_FAILURES.pop(ip, None)
     record_audit(db, "login_success", username=user.username, role=user.role, target_type="user", target_id=str(user.id), ip_address=ip)
+    token = generate_token(user.username, user.role)
+    return build_user_profile(user, token=token)
+
+
+@router.get("/demo-mode", response_model=DemoModeStatus)
+def get_demo_mode(db: Session = Depends(get_db)):
+    row = db.query(SystemSetting).filter(SystemSetting.key == "demo_login_enabled").first()
+    enabled = bool(row and (row.value or "").strip().lower() == "true")
+    return DemoModeStatus(demo_login_enabled=enabled)
+
+
+@router.post("/demo-login", response_model=UserProfile)
+def demo_login(req: DemoLoginRequest, request: Request, db: Session = Depends(get_db)):
+    """One-click role login enabled ONLY when Super Admin (admin07) turns on Demo Login Mode."""
+    row = db.query(SystemSetting).filter(SystemSetting.key == "demo_login_enabled").first()
+    if not row or (row.value or "").strip().lower() != "true":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="โหมดทดสอบการเข้าสู่ระบบถูกปิดอยู่ (เปิดได้เฉพาะผู้ดูแลระบบ Admin 07)",
+        )
+
+    role_key = (req.role or "").strip().lower()
+    if role_key not in ROLE_META:
+        raise HTTPException(status_code=400, detail="สิทธิ์ที่เลือกไม่ถูกต้อง")
+
+    default_username_by_role = {
+        "mhc": "mhc_officer",
+        "psychiatric_hospital": "psych_officer",
+        "child_psychiatric": "child_psych_officer",
+        "admin": "admin07",
+    }
+    user = db.query(User).filter(User.username == default_username_by_role[role_key], User.is_active == True).first()
+    if not user:
+        user = db.query(User).filter(User.role == role_key, User.is_active == True).order_by(User.id.asc()).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="ไม่พบบัญชีทดสอบที่เปิดใช้งานสำหรับสิทธิ์นี้")
+
+    record_audit(
+        db, "demo_login",
+        username=user.username, role=user.role,
+        target_type="user", target_id=str(user.id),
+        detail="login_via_demo_mode",
+        ip_address=get_client_ip(request),
+    )
     token = generate_token(user.username, user.role)
     return build_user_profile(user, token=token)
 

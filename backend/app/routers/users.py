@@ -4,8 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User, AuditLog
-from app.schemas import UserOut, UserCreate, UserUpdate
+from app.models import User, AuditLog, SystemSetting
+from app.schemas import UserOut, UserCreate, UserUpdate, DemoModeStatus
 from app.auth_util import get_current_user, hash_password
 from app.audit import record_audit, get_client_ip
 from app.routers.auth import ROLE_META
@@ -37,6 +37,43 @@ def _to_user_out(user: User) -> UserOut:
         created_at=user.created_at,
         updated_at=user.updated_at,
     )
+
+
+@router.get("/settings/demo-mode", response_model=DemoModeStatus)
+def admin_get_demo_mode(
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_admin(current_user)
+    row = db.query(SystemSetting).filter(SystemSetting.key == "demo_login_enabled").first()
+    enabled = bool(row and (row.value or "").strip().lower() == "true")
+    return DemoModeStatus(demo_login_enabled=enabled)
+
+
+@router.put("/settings/demo-mode", response_model=DemoModeStatus)
+def admin_set_demo_mode(
+    data: DemoModeStatus,
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    _require_admin(current_user)
+    row = db.query(SystemSetting).filter(SystemSetting.key == "demo_login_enabled").first()
+    val_str = "true" if data.demo_login_enabled else "false"
+    if row:
+        row.value = val_str
+        row.updated_by = current_user.get("username", "")
+    else:
+        db.add(SystemSetting(key="demo_login_enabled", value=val_str, updated_by=current_user.get("username", "")))
+    db.commit()
+    record_audit(
+        db, "toggle_demo_mode",
+        username=current_user.get("username", ""), role=current_user.get("role", ""),
+        target_type="system_setting", target_id="demo_login_enabled",
+        detail=f"demo_login_enabled={val_str}",
+        ip_address=get_client_ip(request),
+    )
+    return DemoModeStatus(demo_login_enabled=bool(data.demo_login_enabled))
 
 
 @router.get("/audit-logs")

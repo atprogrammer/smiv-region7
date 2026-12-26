@@ -68,7 +68,7 @@
         <span>{{ errorMessage }}</span>
       </div>
 
-      <!-- Login Form (No hardcoded passwords or Quick Login) -->
+      <!-- Login Form (No hardcoded passwords) -->
       <form class="space-y-4" @submit.prevent="handleLogin">
         <div>
           <label class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">
@@ -114,6 +114,50 @@
         </button>
       </form>
 
+      <!-- Conditional Demo Login Section (ONLY when Super Admin enables Demo Mode in /admin/users) -->
+      <div v-if="demoLoginEnabled" class="pt-4 border-t border-amber-200 space-y-3">
+        <div class="text-center">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+            โหมดทดสอบการเข้าสู่ระบบ (เปิดโดย Admin 07)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2">
+          <button
+            type="button"
+            :disabled="loading"
+            @click="handleDemoLogin('mhc')"
+            class="w-full py-2 px-3 rounded-xl text-xs font-bold text-white bg-sky-600 hover:bg-sky-700 transition-colors disabled:opacity-50"
+          >
+            ทดสอบสิทธิ์ที่ 1: ศูนย์สุขภาพจิตที่ 7
+          </button>
+          <button
+            type="button"
+            :disabled="loading"
+            @click="handleDemoLogin('psychiatric_hospital')"
+            class="w-full py-2 px-3 rounded-xl text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 transition-colors disabled:opacity-50"
+          >
+            ทดสอบสิทธิ์ที่ 2: รพจ.ขอนแก่น (Final Approve)
+          </button>
+          <button
+            type="button"
+            :disabled="loading"
+            @click="handleDemoLogin('child_psychiatric')"
+            class="w-full py-2 px-3 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 transition-colors disabled:opacity-50"
+          >
+            ทดสอบสิทธิ์ที่ 3: ส.เด็กอีสาน
+          </button>
+          <button
+            type="button"
+            :disabled="loading"
+            @click="handleDemoLogin('admin')"
+            class="w-full py-2 px-3 rounded-xl text-xs font-bold text-sky-200 bg-blue-950 hover:bg-blue-900 transition-colors disabled:opacity-50"
+          >
+            ทดสอบสิทธิ์ที่ 4: Admin 07 (Super Admin)
+          </button>
+        </div>
+      </div>
+
       <div class="pt-4 border-t border-slate-100 text-center text-[11px] text-slate-500 leading-relaxed">
         หากยังไม่มีบัญชีผู้ใช้งานหรือลืมรหัสผ่าน<br/>
         กรุณาติดต่อผู้ดูแลระบบกลาง (Admin 07) เขตสุขภาพที่ 7
@@ -123,18 +167,19 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ShieldAlert, User, Lock, LogIn, CheckCircle, AlertCircle } from 'lucide-vue-next'
 import { useAuth } from '~/composables/useAuth'
 
 const route = useRoute()
-const { isLoggedIn, currentUser, loginWithCredentials, logout } = useAuth()
+const { isLoggedIn, currentUser, loginWithCredentials, setAuthSession, logout } = useAuth()
 
 const username = ref('')
 const password = ref('')
 const loading = ref(false)
 const errorMessage = ref('')
+const demoLoginEnabled = ref(false)
 
 const redirectPath = computed(() => {
   const red = route.query.redirect
@@ -154,4 +199,30 @@ const handleLogin = async () => {
     loading.value = false
   }
 }
+
+const handleDemoLogin = async (role) => {
+  errorMessage.value = ''
+  loading.value = true
+  try {
+    const profile = await $fetch('/api/auth/demo-login', {
+      method: 'POST',
+      body: { role }
+    })
+    setAuthSession(profile)
+    await navigateTo(redirectPath.value)
+  } catch (e) {
+    errorMessage.value = e?.data?.detail || e?.message || 'ไม่สามารถเข้าสู่ระบบทดสอบได้'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(async () => {
+  try {
+    const res = await $fetch('/api/auth/demo-mode')
+    demoLoginEnabled.value = !!res?.demo_login_enabled
+  } catch {
+    demoLoginEnabled.value = false
+  }
+})
 </script>

@@ -449,6 +449,14 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class DemoModeStatus(BaseModel):
+    demo_login_enabled: bool
+
+
+class DemoLoginRequest(BaseModel):
+    role: str
+
+
 class UserOut(BaseModel):
     id: int
     username: str

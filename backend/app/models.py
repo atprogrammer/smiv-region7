@@ -194,3 +194,12 @@ class AuditLog(Base):
     detail = Column(Text, nullable=True, default="")
     ip_address = Column(String(80), nullable=True, default="")
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+
+    key = Column(String(100), primary_key=True, index=True)
+    value = Column(String(255), nullable=False, default="")
+    updated_by = Column(String(100), nullable=True, default="")
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

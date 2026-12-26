@@ -59,6 +59,50 @@
         <button @click="toastMessage = ''" class="text-xs font-bold text-emerald-700 hover:text-emerald-900">ปิด</button>
       </div>
 
+      <!-- Demo / Test Login Mode Toggle Card -->
+      <div
+        class="glass-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border"
+        :class="demoLoginEnabled ? 'border-amber-300 bg-amber-50/70' : 'border-emerald-200/80'"
+      >
+        <div class="flex items-start gap-3">
+          <div
+            class="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md"
+            :class="demoLoginEnabled ? 'bg-gradient-to-tr from-amber-500 to-orange-500 shadow-amber-500/25' : 'bg-gradient-to-tr from-emerald-500 to-teal-500 shadow-emerald-500/25'"
+          >
+            <Shield class="w-5 h-5" />
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-extrabold text-slate-900 text-sm sm:text-base">
+                โหมดทดสอบการเข้าสู่ระบบ (Test / Demo Login)
+              </h3>
+              <span
+                class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
+                :class="demoLoginEnabled ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-emerald-100 text-emerald-800 border-emerald-200'"
+              >
+                {{ demoLoginEnabled ? 'เปิดอยู่ (แสดงปุ่มทดสอบบนหน้า Login)' : 'ปิดอยู่ (โหมดใช้งานจริง — ปลอดภัย)' }}
+              </span>
+            </div>
+            <p class="text-xs text-slate-600 mt-0.5">
+              {{ demoLoginEnabled
+                ? 'หน้าเข้าสู่ระบบกำลังแสดงปุ่มคลิกเข้าใช้งาน 4 สิทธิ์สำหรับทดสอบ (ไม่ฝังรหัสผ่านในหน้าเว็บ) ควรปิดเมื่อใช้งานจริง'
+                : 'ซ่อนปุ่มทดสอบและบล็อก API ทดสอบการเข้าสู่ระบบทั้งหมด (403) ผู้ใช้ต้องกรอก Username/Password จริงเท่านั้น' }}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          :disabled="togglingDemo"
+          @click="toggleDemoMode"
+          class="px-4 py-2.5 rounded-xl text-xs font-extrabold shrink-0 transition-all shadow-sm disabled:opacity-50"
+          :class="demoLoginEnabled
+            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+            : 'bg-amber-500 hover:bg-amber-600 text-white'"
+        >
+          {{ togglingDemo ? 'กำลังบันทึก...' : (demoLoginEnabled ? 'ปิดโหมดทดสอบ (แนะนำ)' : 'เปิดโหมดทดสอบชั่วคราว') }}
+        </button>
+      </div>
+
       <!-- Summary KPI Strip -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="glass-card p-4 flex items-center justify-between">
@@ -360,6 +404,41 @@ const loading = ref(false)
 const searchQuery = ref('')
 const roleFilter = ref('')
 const toastMessage = ref('')
+const demoLoginEnabled = ref(false)
+const togglingDemo = ref(false)
+
+const fetchDemoMode = async () => {
+  if (!isAdmin.value) return
+  try {
+    const res = await $fetch('/api/users/settings/demo-mode', { headers: authHeaders() })
+    demoLoginEnabled.value = !!res?.demo_login_enabled
+  } catch {
+    demoLoginEnabled.value = false
+  }
+}
+
+const toggleDemoMode = async () => {
+  const nextState = !demoLoginEnabled.value
+  if (nextState && !confirm('ยืนยันเปิดโหมดทดสอบการเข้าสู่ระบบบนหน้า Login?\n(แนะนำให้เปิดเฉพาะช่วงทดสอบ และปิดทันทีเมื่อใช้งานจริง)')) {
+    return
+  }
+  togglingDemo.value = true
+  try {
+    const res = await $fetch('/api/users/settings/demo-mode', {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: { demo_login_enabled: nextState }
+    })
+    demoLoginEnabled.value = !!res?.demo_login_enabled
+    toastMessage.value = demoLoginEnabled.value
+      ? 'เปิดโหมดทดสอบการเข้าสู่ระบบแล้ว (แสดงปุ่มทดสอบ 4 สิทธิ์บนหน้า /login)'
+      : 'ปิดโหมดทดสอบการเข้าสู่ระบบเรียบร้อยแล้ว (โหมดใช้งานจริง — ปลอดภัย)'
+  } catch (e) {
+    alert('เกิดข้อผิดพลาด: ' + (e.data?.detail || e.message))
+  } finally {
+    togglingDemo.value = false
+  }
+}
 
 const isModalOpen = ref(false)
 const editingUser = ref(null)
@@ -529,9 +608,11 @@ const confirmDelete = async (u) => {
 
 onMounted(() => {
   fetchUsers()
+  fetchDemoMode()
 })
 
 watch(isAdmin, (val) => {
   if (val && !users.value.length) fetchUsers()
+  if (val) fetchDemoMode()
 })
 </script>
